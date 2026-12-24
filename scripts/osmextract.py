@@ -10,6 +10,8 @@ import json, os, re, sys, time, urllib.request
 MAX_AGE = 7 * 86400
 INDEX = 'https://download.geofabrik.de/index-v1.json'
 KEYS = ('highway', 'waterway', 'natural', 'leisure', 'shop', 'amenity', 'boundary', 'place', 'building', 'railway', 'landuse')
+WIDE_KEYS = ('landuse', 'natural'); WIDE = .09      # countryside is kept for a wider box (degrees of latitude), for the zoomed-out pictures
+SPEC = [*KEYS, f'wide={WIDE}']                      # what a cut holds: a cached cut with another spec is made again
 class Unsupported(Exception): pass
 
 def fresh(f): return os.path.exists(f) and time.time() - os.path.getmtime(f) < MAX_AGE
@@ -55,10 +57,12 @@ def cut(pbf, bbox, out, pad=.02, meta=None):
     import osmium
     from osmium import osm
     s, w, n, e = bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad
+    import math
+    lp = WIDE / max(.2, math.cos(math.radians((s + n) / 2))); S, Wt, N, E = bbox[0] - WIDE, bbox[1] - lp, bbox[2] + WIDE, bbox[3] + lp; wide = set(WIDE_KEYS)
     rels, need = [], set()
     for r in osmium.FileProcessor(pbf, osm.RELATION).with_filter(osmium.filter.KeyFilter(*KEYS)):
         mem = [(m.type, m.ref, m.role) for m in r.members]; rels.append((r.id, dict(r.tags), mem)); need.update(m[1] for m in mem if m[0] == 'w')
-    nodes, ways, extra, inbox = [], [], {}, set()
+    nodes, ways, extra, inbox, inwide = [], [], {}, set(), set()
     nf = osmium.filter.KeyFilter(*KEYS).enable_for(osm.NODE)
     keys = set(KEYS)
     for o in osmium.FileProcessor(pbf, osm.NODE | osm.WAY).with_locations().with_filter(nf):
@@ -70,17 +74,19 @@ def cut(pbf, bbox, out, pad=.02, meta=None):
         if not g: continue
         member = o.id in need
         xs = [q[1] for q in g]; ys = [q[2] for q in g]; hit = not (max(xs) < w or min(xs) > e or max(ys) < s or min(ys) > n)
-        if hit and member: inbox.add(o.id)
+        far = not hit and not (max(xs) < Wt or min(xs) > E or max(ys) < S or min(ys) > N)
+        if member and (hit or far): (inbox if hit else inwide).add(o.id)
+        hit = hit or (far and any(t.k in wide for t in o.tags))
         if not (member or (hit and any(t.k in keys for t in o.tags))): continue
         rec = [o.id, [q[0] for q in g], [[q[1], q[2]] for q in g], dict(o.tags)]
         if hit and any(k in keys for k in rec[3]): ways.append(rec)
         if member: extra[o.id] = rec[2]
     nid = {q[0]: (q[1], q[2]) for q in nodes}; keep = []
     for i, tags, mem in rels:
-        if any((t == 'w' and ref in inbox) or (t == 'n' and ref in nid) for t, ref, _ in mem):
+        if any((t == 'w' and (ref in inbox or (ref in inwide and wide & tags.keys()))) or (t == 'n' and ref in nid) for t, ref, _ in mem):
             keep.append([i, tags, [[t, ref, role, extra.get(ref) if t == 'w' else ([nid[ref]] if t == 'n' and ref in nid else None)] for t, ref, role in mem]])
     for l in (nodes, ways, keep): l.sort(key=lambda q: q[0])
-    json.dump({'meta': dict({'data_date': data_date(pbf)}, **(meta or {})), 'bbox': [s, w, n, e], 'node': nodes, 'way': ways, 'relation': keep}, open(out + '.part', 'w', encoding='utf-8')); os.replace(out + '.part', out)
+    json.dump({'meta': dict({'data_date': data_date(pbf)}, **(meta or {})), 'spec': SPEC, 'bbox': [s, w, n, e], 'wide_bbox': [S, Wt, N, E], 'node': nodes, 'way': ways, 'relation': keep}, open(out + '.part', 'w', encoding='utf-8')); os.replace(out + '.part', out)
     print(f'  cut: {len(nodes)} points, {len(ways)} lines and shapes, {len(keep)} relations, {os.path.getsize(out) / 1e6:.1f} MB')
     return out
 
@@ -113,7 +119,7 @@ class Extract:
             cs = [(k, (lambda v, x=x: v == x) if op == '=' else (lambda v, r=re.compile(x): r.search(v) is not None) if op == '~' else (lambda v: True)) for k, op, x in COND.findall(conds)]
             a = [float(v) for v in area.split(',')]
             if len(a) == 4:
-                B = self.d['bbox']
+                B = self.d['wide_bbox'] if conds and all(k in WIDE_KEYS for k, _, _ in COND.findall(conds)) and 'wide_bbox' in self.d else self.d['bbox']
                 if a[0] < B[0] or a[1] < B[1] or a[2] > B[2] or a[3] > B[3]: raise Unsupported('area is larger than the cut')
             elif not (len(a) == 1 and typ == 'relation'): raise Unsupported(area)
             for t in (('node', 'way', 'relation') if typ == 'nwr' else (typ,)):

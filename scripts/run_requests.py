@@ -38,11 +38,11 @@ for path in sorted(glob.glob('requests/*.json')):
     try:
         cid, bbox, q = request(path); old = previous(cid); nonce = q.get('nonce', '')
         if old and old.get('nonce') == nonce: print(cid, 'already answered'); continue
-        if old and old.get('ok') and not q.get('force') and old.get('bbox') == bbox and old.get('keys') == list(osmextract.KEYS) and time.time() - old['made'] < WEEK:
+        if old and old.get('ok') and not q.get('force') and old.get('bbox') == bbox and old.get('keys') == osmextract.SPEC and time.time() - old['made'] < WEEK:
             push(cid, dict(old, nonce=nonce, reused=True), keep=True); print(cid, 'reused the extract made this week'); continue
         pbf = osmextract.get_pbf(bbox, 'cache', UA); t1 = time.time(); osmextract.cut(pbf, bbox, 'cut.json', meta={'region': os.path.basename(pbf)}); t2 = time.time()
         with open('cut.json', 'rb') as i, gzip.open('cut.json.gz', 'wb', 6) as o: shutil.copyfileobj(i, o)
-        st = {'ok': True, 'id': cid, 'nonce': nonce, 'bbox': bbox, 'keys': list(osmextract.KEYS), 'made': int(time.time()), 'data_date': osmextract.data_date(pbf), 'region': os.path.basename(pbf),
+        st = {'ok': True, 'id': cid, 'nonce': nonce, 'bbox': bbox, 'keys': osmextract.SPEC, 'made': int(time.time()), 'data_date': osmextract.data_date(pbf), 'region': os.path.basename(pbf),
               'region_mb': round(os.path.getsize(pbf) / 1e6, 1), 'extract_mb': round(os.path.getsize('cut.json.gz') / 1e6, 1), 'seconds': {'download': round(t1 - t, 1), 'cut': round(t2 - t1, 1)}}
         push(cid, st, 'cut.json.gz'); print(json.dumps(st))
     except Exception as e:
