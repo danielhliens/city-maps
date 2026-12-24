@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "id": "victoria",
+ "nonce": "1798135420",
+ "bbox": [
+  48.3998,
+  -123.4011,
+  48.4535,
+  -123.3194
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "building",
+  "railway",
+  "landuse",
+  "wide=0.09"
+ ],
+ "made": 1798135510,
+ "data_date": "2026-12-23T21:21:27Z",
+ "region": "island-admreg",
+ "region_mb": 110.7,
+ "extract_mb": 10.1,
+ "seconds": {
+  "download": 14.3,
+  "cut": 33.3
+ }
+}
