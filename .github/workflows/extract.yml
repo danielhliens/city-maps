@@ -8,7 +8,6 @@ permissions:
   contents: write
 concurrency:
   group: extract
-  cancel-in-progress: true
 jobs:
   extract:
     runs-on: ubuntu-latest
