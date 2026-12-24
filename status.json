@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "id": "new-york",
+ "nonce": "1798092484",
+ "bbox": [
+  40.5627,
+  -74.2039,
+  40.8627,
+  -73.8081
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "building",
+  "railway",
+  "landuse",
+  "wide=0.09"
+ ],
+ "made": 1798092975,
+ "data_date": "2026-12-23T21:21:27Z",
+ "region": "us-new-jersey + us-new-york",
+ "region_mb": 668.5,
+ "extract_mb": 156.5,
+ "seconds": {
+  "download": 95.9,
+  "cut": 277.6
+ }
+}
