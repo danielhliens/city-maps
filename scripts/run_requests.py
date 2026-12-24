@@ -5,7 +5,7 @@ A finished extract younger than a week is reused unless the request says "force"
 import glob, gzip, json, os, re, shutil, signal, subprocess, sys, tempfile, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import osmextract
-UA = 'city-maps/1.0 (https://github.com/danielhliens/city-maps)'; WEEK = 7 * 86400
+UA = 'city-maps/1.0 (https://github.com/danielhliens/city-maps)'; WEEK = 7 * 86400; PART = 90_000_000
 def git(*a, cwd=None, check=True): return subprocess.run(['git', *a], cwd=cwd, check=check, capture_output=True, text=True).stdout.strip()
 
 def request(path):
@@ -26,8 +26,13 @@ def push(cid, status, gz=None, keep=False):
         git('checkout', '--orphan', f'new-{cid}', cwd=d); git('rm', '-rfq', '--cached', '.', cwd=d)
         for f in os.listdir(d):
             if f != '.git': (shutil.rmtree if os.path.isdir(f'{d}/{f}') else os.remove)(f'{d}/{f}')
-        if keep: open(f'{d}/extract.json.gz', 'wb').write(subprocess.run(['git', 'show', f'origin/extract/{cid}:extract.json.gz'], check=True, capture_output=True).stdout)
-        elif gz: shutil.copyfile(gz, f'{d}/extract.json.gz')
+        if keep:
+            for f in git('ls-tree', '--name-only', f'origin/extract/{cid}').split():
+                if f.startswith('extract.json.gz'): open(f'{d}/{f}', 'wb').write(subprocess.run(['git', 'show', f'origin/extract/{cid}:{f}'], check=True, capture_output=True).stdout)
+        elif gz and os.path.getsize(gz) < PART: shutil.copyfile(gz, f'{d}/extract.json.gz')
+        elif gz:      # GitHub takes no file over 100 MB
+            with open(gz, 'rb') as i:
+                for n, b in enumerate(iter(lambda: i.read(PART), b'')): open(f'{d}/extract.json.gz.{n:02d}', 'wb').write(b)
         json.dump(status, open(f'{d}/status.json', 'w'), indent=1); git('add', '-A', cwd=d); git('commit', '-qm', f'extract: {cid}', cwd=d)
         git('push', '-f', 'origin', f'HEAD:refs/heads/extract/{cid}', cwd=d)
     finally: git('worktree', 'remove', '--force', d, check=False); git('branch', '-D', f'new-{cid}', check=False)
