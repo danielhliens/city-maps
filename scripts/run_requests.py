@@ -52,7 +52,7 @@ for path in sorted(glob.glob('requests/*.json')):
         if old and old.get('ok') and not q.get('force') and old.get('bbox') == bbox and old.get('keys') == osmextract.SPEC and time.time() - old['made'] < WEEK:
             push(cid, dict(old, nonce=nonce, reused=True), keep=True); print(cid, 'reused the extract made this week'); continue
         note = lambda text: push(cid, {'ok': False, 'id': cid, 'nonce': nonce, 'working': text, 'made': int(time.time())})
-        pbfs = osmextract.get_pbfs(bbox, 'cache', UA, note); t1 = time.time(); note('cutting out the city'); names = ' + '.join(os.path.basename(p).replace('-latest.osm.pbf', '') for p in pbfs)
+        note('started'); pbfs = osmextract.get_pbfs(bbox, 'cache', UA, note); t1 = time.time(); note('cutting out the city'); names = ' + '.join(os.path.basename(p).replace('-latest.osm.pbf', '') for p in pbfs)
         osmextract.join([osmextract.cut(smaller(p, bbox), bbox, f'cut{i}.json', meta={'region': os.path.basename(p)}) for i, p in enumerate(pbfs)], 'cut.json'); t2 = time.time()
         with open('cut.json', 'rb') as i, gzip.open('cut.json.gz', 'wb', 6) as o: shutil.copyfileobj(i, o)
         st = {'ok': True, 'id': cid, 'nonce': nonce, 'bbox': bbox, 'keys': osmextract.SPEC, 'made': int(time.time()), 'data_date': min(osmextract.data_date(p) for p in pbfs), 'region': names,
