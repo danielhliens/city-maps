@@ -171,10 +171,22 @@ def _crosses(cs, s, w, n, e):
 
 class Extract:
     def __init__(self, f):
-        import gzip
-        with (gzip.open if f.endswith('.gz') else open)(f, 'rt', encoding='utf-8') as h: self.d = json.load(h)
+        self.f = f; self.light = f + '.light.json'; self.full = False
+        big = os.path.getsize(f) > (30e6 if f.endswith('.gz') else 200e6)      # a big city: most of the file is building outlines, which one step needs. The others read a copy without them
+        if big and os.path.exists(self.light) and os.path.getmtime(self.light) >= os.path.getmtime(f): self.d = json.load(open(self.light, encoding='utf-8'))
+        else:
+            self._all()
+            if big:
+                only = lambda t: 'building' in t and not any(k in t for k in KEYS if k != 'building')
+                json.dump(dict(self.d, way=[w for w in self.d['way'] if not only(w[3])]), open(self.light + '.part', 'w', encoding='utf-8')); os.replace(self.light + '.part', self.light)
         self.meta = self.d.get('meta', {})
+    def _all(self):
+        import gzip
+        self.d = None
+        with (gzip.open if self.f.endswith('.gz') else open)(self.f, 'rt', encoding='utf-8') as h: self.d = json.load(h)
+        self.full = True
     def query(self, ql):
+        if not self.full and '"building"' in ql: self._all()
         m = re.fullmatch(r'\s*\[out:json\](?:\[[^\]]*\])*;(.*?)out([a-z ]*);\s*', ql, re.S)
         if not m: raise Unsupported(ql[:80])
         body = m.group(1).strip(); mode = m.group(2).split()
