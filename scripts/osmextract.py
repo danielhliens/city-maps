@@ -51,7 +51,7 @@ def size(url, ua):
         except Exception:
             if k == 3: raise
             time.sleep(10 * (k + 1))
-def find_regions(bbox, index, sz):
+def find_regions(bbox, index, sz, say=print):
     """[properties] of the regions to download. sz(url) gives a region's size. A city on a county line would otherwise need the whole country"""
     from shapely.geometry import box, shape
     from shapely.ops import unary_union
@@ -65,13 +65,13 @@ def find_regions(bbox, index, sz):
         c1 = cover(L + [f])
         if c1 > c0 + 1e-6: L.append(f); c0 = c1
         if c0 >= .9999: break
-    print(f'  {top["name"]} holds the whole box; smaller regions cover {c0:.2%}: {", ".join(f["name"] for f in L)}', flush=True)
+    say(f'{top["id"]} holds the whole box; smaller regions cover {c0:.2%}: ' + ', '.join(f'{f["id"]} {part(f):.1%}' for f in L))
     if c0 < .995: return [top]
     for f in sorted(L, key=lambda f: -f['g'].area):      # leave out any region the others do without
         rest = [q for q in L if q is not f]
         if rest and cover(rest) >= max(.995, c0 - 1e-6): L = rest
     if len(L) > 12: return [top]
-    a, c = sum(sz(f['urls']['pbf']) for f in L), sz(top['urls']['pbf']); print(f'  {top["name"]} is {c / 1e6:.0f} MB; {", ".join(f["name"] for f in L)} together {a / 1e6:.0f} MB', flush=True)
+    a, c = sum(sz(f['urls']['pbf']) for f in L), sz(top['urls']['pbf']); say(f'{top["name"]} is {c / 1e6:.0f} MB; {", ".join(f["name"] for f in L)} together {a / 1e6:.0f} MB')
     return [{k: v for k, v in f.items() if k != 'g'} for f in L] if a and a < .7 * c else [top]
 
 def join(cuts, out):
@@ -95,9 +95,9 @@ def join(cuts, out):
 def get_pbfs(bbox, cache, ua, note=lambda t: None):
     os.makedirs(cache, exist_ok=True); ix = f'{cache}/geofabrik_index.json'
     if not fresh(ix): _get(INDEX, ix, ua)
-    R = find_regions(bbox, json.load(open(ix, encoding='utf-8')), lambda u: size(u, ua))
+    why = []; R = find_regions(bbox, json.load(open(ix, encoding='utf-8')), lambda u: size(u, ua), lambda t: (print(' ', t, flush=True), why.append(t)))
     if not R: raise OSError('no Geofabrik region contains the whole area')
-    out = []
+    out = []; note('; '.join(why) or f'{R[0]["name"]} is enough')
     for i, p in enumerate(R): note(f'downloading {p["name"]} ({i + 1} of {len(R)})'); out.append(_pbf(p, cache, ua))
     return out
 
