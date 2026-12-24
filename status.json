@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "id": "yellowknife",
+ "nonce": "1798078417",
+ "bbox": [
+  62.38,
+  -114.52,
+  62.52,
+  -114.28
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "building",
+  "railway",
+  "landuse",
+  "wide=0.09"
+ ],
+ "made": 1798078547,
+ "data_date": "2026-12-23T21:21:27Z",
+ "region": "northwest-territories-latest.osm.pbf",
+ "region_mb": 385.2,
+ "extract_mb": 5.4,
+ "seconds": {
+  "download": 31.3,
+  "cut": 76.3
+ }
+}
