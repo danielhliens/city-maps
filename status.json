@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "id": "bristol",
+ "nonce": "1798088244",
+ "bbox": [
+  51.3386,
+  -2.8223,
+  51.5474,
+  -2.5074
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "building",
+  "railway",
+  "landuse",
+  "wide=0.09"
+ ],
+ "made": 1798091094,
+ "data_date": "2026-12-23T21:21:27Z",
+ "region": "bristol + gloucestershire + somerset + wales",
+ "region_mb": 257.6,
+ "extract_mb": 51.1,
+ "seconds": {
+  "download": 41.4,
+  "cut": 76.1
+ }
+}
