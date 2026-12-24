@@ -57,16 +57,19 @@ def find_regions(bbox, index, sz):
     from shapely.ops import unary_union
     top = find_region(bbox, index)
     if not top: return []
-    s, w, n, e = bbox; b = box(w, s, e, n).buffer(.02, join_style=2); F = [f['properties'] | {'g': shape(f['geometry']).buffer(0)} for f in index['features'] if f.get('geometry') and 'pbf' in f['properties'].get('urls', {})]
-    home = next(f for f in F if f['id'] == top['id'])['g'].intersection(b); kids = {}
-    for f in F: kids.setdefault(f.get('parent'), []).append(f)
-    def leaves(i): return [x for f in kids.get(i, []) if f['g'].intersects(home) for x in (leaves(f['id']) or [f])]
-    part = lambda f: f['g'].intersection(home).area / home.area
-    L = sorted((f for f in leaves(top['id']) if part(f) > 0), key=part); cover = lambda q: unary_union([f['g'] for f in q]).intersection(home).area / home.area if q else 0
-    if len(L) < 1 or cover(L) < .995: return [top]
-    for f in list(L):      # leave out any region the others do without
+    s, w, n, e = bbox; b = box(w, s, e, n); F = [dict(f['properties'], g=shape(f['geometry']).buffer(0)) for f in index['features'] if f.get('geometry') and 'pbf' in f['properties'].get('urls', {})]
+    home = next(f for f in F if f['id'] == top['id'])['g'].intersection(b.buffer(.02, join_style=2)); part = lambda f: f['g'].intersection(home).area / home.area
+    cover = lambda q: unary_union([f['g'] for f in q]).intersection(home).area / home.area if q else 0
+    near = sorted((f for f in F if f['g'].intersects(home) and part(f) > 0 and f['id'] != top['id']), key=lambda f: f['g'].area); L, c0 = [], 0      # smallest first, whatever country or folder they are listed under
+    for f in near:
+        c1 = cover(L + [f])
+        if c1 > c0 + 1e-6: L.append(f); c0 = c1
+        if c0 >= .9999: break
+    print(f'  {top["name"]} holds the whole box; smaller regions cover {c0:.2%}: {", ".join(f["name"] for f in L)}', flush=True)
+    if c0 < .995: return [top]
+    for f in sorted(L, key=lambda f: -f['g'].area):      # leave out any region the others do without
         rest = [q for q in L if q is not f]
-        if rest and cover(rest) >= cover(L) - 1e-6: L = rest
+        if rest and cover(rest) >= max(.995, c0 - 1e-6): L = rest
     if len(L) > 12: return [top]
     a, c = sum(sz(f['urls']['pbf']) for f in L), sz(top['urls']['pbf']); print(f'  {top["name"]} is {c / 1e6:.0f} MB; {", ".join(f["name"] for f in L)} together {a / 1e6:.0f} MB', flush=True)
     return [{k: v for k, v in f.items() if k != 'g'} for f in L] if a and a < .7 * c else [top]
