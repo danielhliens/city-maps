@@ -11,7 +11,7 @@ Needs: pip install osmium shapely"""
 import json, os, re, sys, time, urllib.request
 MAX_AGE = 7 * 86400
 INDEX = 'https://download.geofabrik.de/index-v1.json'
-KEYS = ('highway', 'waterway', 'natural', 'leisure', 'shop', 'amenity', 'boundary', 'place', 'building', 'railway', 'landuse')
+KEYS = ('highway', 'waterway', 'natural', 'leisure', 'shop', 'amenity', 'boundary', 'place', 'building', 'railway', 'landuse', 'aeroway')
 WIDE_KEYS = ('landuse', 'natural'); WIDE = .09      # countryside is kept for a wider box (degrees of latitude), for the zoomed-out pictures
 SPEC = [*KEYS, f'wide={WIDE}']                      # what a cut holds: a cached cut with another spec is made again
 class Unsupported(Exception): pass
@@ -194,6 +194,7 @@ class Extract:
         if STMT.sub('', body).strip(): raise Unsupported(STMT.sub('', body)[:80])
         hits = {'node': {}, 'way': {}, 'relation': {}}
         for typ, conds, area in STMT.findall(body):
+            if any(k == 'aeroway' for k, _, _ in COND.findall(conds)) and 'aeroway' not in self.d.get('spec', []): raise Unsupported('this cut was made before airports were kept')
             cs = [(k, (lambda v, x=x: v == x) if op == '=' else (lambda v, r=re.compile(x): r.search(v) is not None) if op == '~' else (lambda v: True)) for k, op, x in COND.findall(conds)]
             a = [float(v) for v in area.split(',')]
             if len(a) == 4:
