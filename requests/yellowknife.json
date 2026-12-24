@@ -1,0 +1,12 @@
+{
+ "id": "yellowknife",
+ "name": "Yellowknife",
+ "country": "CA",
+ "bbox": [
+  62.38,
+  -114.52,
+  62.52,
+  -114.28
+ ],
+ "nonce": "1798077099"
+}

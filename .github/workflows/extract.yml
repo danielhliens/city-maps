@@ -1,0 +1,23 @@
+name: extract
+# A push that touches requests/ makes GitHub download and cut the map data. No API call is needed to start it.
+on:
+  push:
+    branches: [main]
+    paths: ['requests/**', 'scripts/**', '.github/workflows/extract.yml']
+permissions:
+  contents: write
+concurrency:
+  group: extract
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install
+        run: python3 -m venv .venv && .venv/bin/pip -q install osmium shapely
+      - name: Cut the requested cities
+        run: |
+          git config user.name "city-maps bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          .venv/bin/python scripts/run_requests.py

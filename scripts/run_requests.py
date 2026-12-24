@@ -1,0 +1,51 @@
+"""Runs on GitHub's machines. For every requests/<city>.json: download the smallest Geofabrik region holding the city's box,
+cut the box out, and push the result to the branch extract/<city> (one commit, replaced each time, so the repo stays small).
+Each branch holds extract.json.gz and status.json. status.json repeats the request's "nonce", so the asker knows the answer is for this request.
+A finished extract younger than a week is reused unless the request says "force": true or the box changed."""
+import glob, gzip, json, os, re, shutil, subprocess, sys, tempfile, time, traceback
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import osmextract
+UA = 'city-maps/1.0 (https://github.com/danielhliens/city-maps)'; WEEK = 7 * 86400
+def git(*a, cwd=None, check=True): return subprocess.run(['git', *a], cwd=cwd, check=check, capture_output=True, text=True).stdout.strip()
+
+def request(path):
+    q = json.load(open(path, encoding='utf-8')); cid = q['id']; b = [float(v) for v in q['bbox']]
+    if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', cid) or os.path.basename(path) != cid + '.json': raise ValueError('bad city id')
+    if len(b) != 4 or not (-85 < b[0] < b[2] < 85 and -180 <= b[1] < b[3] <= 180) or b[2] - b[0] > .6 or b[3] - b[1] > 1.5: raise ValueError('bad or too large bbox (south, west, north, east)')
+    return cid, b, q
+
+def previous(cid):
+    if not git('ls-remote', '--heads', 'origin', f'extract/{cid}'): return None
+    git('fetch', '--depth', '1', 'origin', f'+refs/heads/extract/{cid}:refs/remotes/origin/extract/{cid}')
+    try: return json.loads(git('show', f'origin/extract/{cid}:status.json'))
+    except Exception: return None
+
+def push(cid, status, gz=None, keep=False):
+    d = tempfile.mkdtemp(); url = git('remote', 'get-url', 'origin'); git('worktree', 'add', '--detach', d)
+    try:
+        git('checkout', '--orphan', f'new-{cid}', cwd=d); git('rm', '-rfq', '--cached', '.', cwd=d)
+        for f in os.listdir(d):
+            if f != '.git': (shutil.rmtree if os.path.isdir(f'{d}/{f}') else os.remove)(f'{d}/{f}')
+        if keep: open(f'{d}/extract.json.gz', 'wb').write(subprocess.run(['git', 'show', f'origin/extract/{cid}:extract.json.gz'], check=True, capture_output=True).stdout)
+        elif gz: shutil.copyfile(gz, f'{d}/extract.json.gz')
+        json.dump(status, open(f'{d}/status.json', 'w'), indent=1); git('add', '-A', cwd=d); git('commit', '-qm', f'extract: {cid}', cwd=d)
+        git('push', '-f', 'origin', f'HEAD:refs/heads/extract/{cid}', cwd=d)
+    finally: git('worktree', 'remove', '--force', d, check=False); git('branch', '-D', f'new-{cid}', check=False)
+
+bad = 0
+for path in sorted(glob.glob('requests/*.json')):
+    cid = None; t = time.time()
+    try:
+        cid, bbox, q = request(path); old = previous(cid); nonce = q.get('nonce', '')
+        if old and old.get('nonce') == nonce: print(cid, 'already answered'); continue
+        if old and old.get('ok') and not q.get('force') and old.get('bbox') == bbox and old.get('keys') == list(osmextract.KEYS) and time.time() - old['made'] < WEEK:
+            push(cid, dict(old, nonce=nonce, reused=True), keep=True); print(cid, 'reused the extract made this week'); continue
+        pbf = osmextract.get_pbf(bbox, 'cache', UA); t1 = time.time(); osmextract.cut(pbf, bbox, 'cut.json', meta={'region': os.path.basename(pbf)}); t2 = time.time()
+        with open('cut.json', 'rb') as i, gzip.open('cut.json.gz', 'wb', 6) as o: shutil.copyfileobj(i, o)
+        st = {'ok': True, 'id': cid, 'nonce': nonce, 'bbox': bbox, 'keys': list(osmextract.KEYS), 'made': int(time.time()), 'data_date': osmextract.data_date(pbf), 'region': os.path.basename(pbf),
+              'region_mb': round(os.path.getsize(pbf) / 1e6, 1), 'extract_mb': round(os.path.getsize('cut.json.gz') / 1e6, 1), 'seconds': {'download': round(t1 - t, 1), 'cut': round(t2 - t1, 1)}}
+        push(cid, st, 'cut.json.gz'); print(json.dumps(st))
+    except Exception as e:
+        bad += 1; traceback.print_exc()
+        if cid: push(cid, {'ok': False, 'id': cid, 'nonce': q.get('nonce', ''), 'error': f'{type(e).__name__}: {e}'[:300], 'made': int(time.time())})
+sys.exit(1 if bad else 0)
