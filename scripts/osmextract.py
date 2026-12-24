@@ -60,10 +60,11 @@ def find_regions(bbox, index, sz, say=print):
     s, w, n, e = bbox; b = box(w, s, e, n); F = [dict(f['properties'], g=shape(f['geometry']).buffer(0)) for f in index['features'] if f.get('geometry') and 'pbf' in f['properties'].get('urls', {})]
     home = next(f for f in F if f['id'] == top['id'])['g'].intersection(b.buffer(.02, join_style=2)); part = lambda f: f['g'].intersection(home).area / home.area
     cover = lambda q: unary_union([f['g'] for f in q]).intersection(home).area / home.area if q else 0
+    whole = next(f for f in F if f['id'] == top['id'])['g'].area
     def made_of_parts(f):      # England is only its counties: they tile its land, and what they leave out is sea
         q = [g['g'] for g in F if g['g'].area < .8 * f['g'].area and g['g'].intersects(f['g']) and g['g'].intersection(f['g']).area > .9 * g['g'].area]
         return len(q) > 1 and unary_union(q).intersection(f['g']).area > .7 * f['g'].area
-    near = sorted((f for f in F if f['g'].intersects(home) and part(f) > 0 and f['id'] != top['id'] and not made_of_parts(f)), key=lambda f: f['g'].area); L, c0 = [], 0      # smallest first, whatever country or folder they are listed under
+    near = sorted((f for f in F if f['g'].intersects(home) and part(f) > 0 and f['g'].area < .8 * whole and not made_of_parts(f)), key=lambda f: f['g'].area); L, c0 = [], 0      # smallest first, whatever country or folder they are listed under
     for f in near:
         c1 = cover(L + [f])
         if c1 > c0 + .0005: L.append(f); c0 = c1
