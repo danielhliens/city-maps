@@ -16,6 +16,13 @@ class Unsupported(Exception): pass
 
 def fresh(f): return os.path.exists(f) and time.time() - os.path.getmtime(f) < MAX_AGE
 def _get(url, f, ua, timeout=60):
+    tries = 6 if os.environ.get('GITHUB_ACTIONS') else 1      # GitHub's machines now and then lose the network for a moment; a chat workspace is simply blocked, so it does not wait
+    for k in range(tries):
+        try: return _get1(url, f, ua, timeout)
+        except Exception as ex:
+            if k == tries - 1: raise
+            print(f'  {type(ex).__name__}: {str(ex)[:120]}; trying again in {15 * 2 ** k} s', flush=True); time.sleep(15 * 2 ** k)
+def _get1(url, f, ua, timeout):
     """one download to f (through a .part file, so a broken download is never mistaken for a finished one)"""
     with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': ua}), timeout=timeout) as r, open(f + '.part', 'wb') as o:
         want = int(r.headers.get('Content-Length') or 0); got = 0

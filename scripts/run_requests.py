@@ -32,6 +32,12 @@ def push(cid, status, gz=None, keep=False):
         git('push', '-f', 'origin', f'HEAD:refs/heads/extract/{cid}', cwd=d)
     finally: git('worktree', 'remove', '--force', d, check=False); git('branch', '-D', f'new-{cid}', check=False)
 
+def smaller(pbf, bbox):
+    """big regions (all of England is 1.5 GB) are first cut down by osmium-tool, which is much faster; the box leaves room for the wide land-use margin"""
+    if os.path.getsize(pbf) < 300e6 or not shutil.which('osmium'): return pbf
+    s, w, n, e = bbox; m = osmextract.WIDE + .02; import math; k = m / max(.2, math.cos(math.radians((s + n) / 2)))
+    subprocess.run(['osmium', 'extract', '--overwrite', '-s', 'smart', '-S', 'types=any', '-b', f'{w - k},{s - m},{e + k},{n + m}', pbf, '-o', 'small.osm.pbf'], check=True); return 'small.osm.pbf'
+
 bad = 0
 for path in sorted(glob.glob('requests/*.json')):
     cid = None; t = time.time()
@@ -40,7 +46,7 @@ for path in sorted(glob.glob('requests/*.json')):
         if old and old.get('nonce') == nonce: print(cid, 'already answered'); continue
         if old and old.get('ok') and not q.get('force') and old.get('bbox') == bbox and old.get('keys') == osmextract.SPEC and time.time() - old['made'] < WEEK:
             push(cid, dict(old, nonce=nonce, reused=True), keep=True); print(cid, 'reused the extract made this week'); continue
-        pbf = osmextract.get_pbf(bbox, 'cache', UA); t1 = time.time(); osmextract.cut(pbf, bbox, 'cut.json', meta={'region': os.path.basename(pbf)}); t2 = time.time()
+        pbf = osmextract.get_pbf(bbox, 'cache', UA); t1 = time.time(); osmextract.cut(smaller(pbf, bbox), bbox, 'cut.json', meta={'region': os.path.basename(pbf)}); t2 = time.time()
         with open('cut.json', 'rb') as i, gzip.open('cut.json.gz', 'wb', 6) as o: shutil.copyfileobj(i, o)
         st = {'ok': True, 'id': cid, 'nonce': nonce, 'bbox': bbox, 'keys': osmextract.SPEC, 'made': int(time.time()), 'data_date': osmextract.data_date(pbf), 'region': os.path.basename(pbf),
               'region_mb': round(os.path.getsize(pbf) / 1e6, 1), 'extract_mb': round(os.path.getsize('cut.json.gz') / 1e6, 1), 'seconds': {'download': round(t1 - t, 1), 'cut': round(t2 - t1, 1)}}

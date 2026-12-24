@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Install
-        run: python3 -m venv .venv && .venv/bin/pip -q install osmium shapely
+        run: python3 -m venv .venv && .venv/bin/pip -q install osmium shapely && (sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool || echo 'no osmium-tool: big regions will be slower')
       - name: Cut the requested cities
         run: |
           git config user.name "city-maps bot"
