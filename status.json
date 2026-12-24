@@ -1,0 +1,35 @@
+{
+ "ok": true,
+ "id": "winnipeg",
+ "nonce": "1798156159",
+ "bbox": [
+  49.7,
+  -97.36,
+  50.004,
+  -96.944
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "building",
+  "railway",
+  "landuse",
+  "aeroway",
+  "wide=0.09"
+ ],
+ "made": 1798156281,
+ "data_date": "2026-12-23T21:21:27Z",
+ "region": "manitoba",
+ "region_mb": 208.9,
+ "extract_mb": 29.8,
+ "seconds": {
+  "download": 6.8,
+  "cut": 63.4
+ }
+}
