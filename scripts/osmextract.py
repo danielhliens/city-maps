@@ -1,6 +1,8 @@
 """osmextract.py: answer the pipeline's Overpass queries from a local OpenStreetMap extract (.osm.pbf), no Overpass needed.
   find_region(bbox)          smallest Geofabrik region whose shape contains the box (download.geofabrik.de/index-v1.json)
-  get_pbf(bbox, cache)       downloads that region once; a cached file younger than a week is reused
+  find_regions(bbox)         the same, or the few smaller regions inside it that cover the box together, when that is a much smaller download
+  get_pbfs(bbox, cache)      downloads them once each; a cached file younger than a week is reused
+  join(cuts, out)            puts the cuts of several regions together
   cut(pbf, bbox, out)        cuts the box out of the extract into one small JSON file
   Extract(out).query(ql)     same JSON as Overpass for the query shapes the pipeline uses:
                              node|way|relation|nwr ["k"="v"] ["k"~"regex"] ["k"] (s,w,n,e) or relation(ID);  out | out geom | out center [bb] [tags]
@@ -42,11 +44,61 @@ def find_region(bbox, index):
         if g.contains(b) and (best is None or g.area < best[0]): best = (g.area, ft['properties'])
     return best and best[1]
 
-def get_pbf(bbox, cache, ua):
+def size(url, ua):
+    for k in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': ua}, method='HEAD'), timeout=40) as r: return int(r.headers.get('Content-Length') or 0)
+        except Exception:
+            if k == 3: raise
+            time.sleep(10 * (k + 1))
+def find_regions(bbox, index, sz):
+    """[properties] of the regions to download. sz(url) gives a region's size. A city on a county line would otherwise need the whole country"""
+    from shapely.geometry import box, shape
+    from shapely.ops import unary_union
+    top = find_region(bbox, index)
+    if not top: return []
+    s, w, n, e = bbox; b = box(w, s, e, n).buffer(.02, join_style=2); F = [f['properties'] | {'g': shape(f['geometry']).buffer(0)} for f in index['features'] if f.get('geometry') and 'pbf' in f['properties'].get('urls', {})]
+    home = next(f for f in F if f['id'] == top['id'])['g'].intersection(b); kids = {}
+    for f in F: kids.setdefault(f.get('parent'), []).append(f)
+    def leaves(i): return [x for f in kids.get(i, []) if f['g'].intersects(home) for x in (leaves(f['id']) or [f])]
+    part = lambda f: f['g'].intersection(home).area / home.area
+    L = sorted((f for f in leaves(top['id']) if part(f) > 0), key=part); cover = lambda q: unary_union([f['g'] for f in q]).intersection(home).area / home.area if q else 0
+    if len(L) < 1 or cover(L) < .995: return [top]
+    for f in list(L):      # leave out any region the others do without
+        rest = [q for q in L if q is not f]
+        if rest and cover(rest) >= cover(L) - 1e-6: L = rest
+    if len(L) > 12: return [top]
+    a, c = sum(sz(f['urls']['pbf']) for f in L), sz(top['urls']['pbf']); print(f'  {top["name"]} is {c / 1e6:.0f} MB; {", ".join(f["name"] for f in L)} together {a / 1e6:.0f} MB', flush=True)
+    return [{k: v for k, v in f.items() if k != 'g'} for f in L] if a and a < .7 * c else [top]
+
+def join(cuts, out):
+    """one cut from several: everything once, and shapes that cross a region's edge get the pieces each region has"""
+    if len(cuts) == 1: os.replace(cuts[0], out); return out
+    D = [json.load(open(c, encoding='utf-8')) for c in cuts]; r = dict(D[0]); r['meta'] = dict(D[0]['meta'], data_date=min(d['meta'].get('data_date', '') for d in D), region=' + '.join(d['meta'].get('region', '') for d in D))
+    for k in ('node', 'way', 'relation'):
+        seen = {}
+        for d in D:
+            for q in d[k]:
+                o = seen.get(q[0])
+                if o is None: seen[q[0]] = q
+                elif k == 'way' and len(q[2]) > len(o[2]): seen[q[0]] = q
+                elif k == 'relation':
+                    have = {(m[0], m[1]): m[3] for m in q[2] if m[3]}
+                    for m in o[2]:
+                        if not m[3]: m[3] = have.get((m[0], m[1]))
+        r[k] = [seen[i] for i in sorted(seen)]
+    json.dump(r, open(out + '.part', 'w', encoding='utf-8')); os.replace(out + '.part', out); print(f'  joined {len(cuts)} regions: {len(r["node"])} points, {len(r["way"])} lines and shapes, {len(r["relation"])} relations'); return out
+
+def get_pbfs(bbox, cache, ua, note=lambda t: None):
     os.makedirs(cache, exist_ok=True); ix = f'{cache}/geofabrik_index.json'
     if not fresh(ix): _get(INDEX, ix, ua)
-    p = find_region(bbox, json.load(open(ix, encoding='utf-8')))
-    if not p: raise OSError('no Geofabrik region contains the whole area')
+    R = find_regions(bbox, json.load(open(ix, encoding='utf-8')), lambda u: size(u, ua))
+    if not R: raise OSError('no Geofabrik region contains the whole area')
+    out = []
+    for i, p in enumerate(R): note(f'downloading {p["name"]} ({i + 1} of {len(R)})'); out.append(_pbf(p, cache, ua))
+    return out
+
+def _pbf(p, cache, ua):
     f = f'{cache}/{p["id"].replace("/", "-")}-latest.osm.pbf'
     if fresh(f): print(f'  using the cached extract {os.path.basename(f)}')
     else:

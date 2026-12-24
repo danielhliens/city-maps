@@ -11,9 +11,15 @@ concurrency:
 jobs:
   extract:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v6
+      - name: Regions downloaded this week (each is fetched from Geofabrik once)
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: regions-${{ github.run_id }}
+          restore-keys: regions-
       - name: Install
         run: python3 -m venv .venv && .venv/bin/pip -q install osmium shapely && (sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool || echo 'no osmium-tool: big regions will be slower')
       - name: Cut the requested cities

@@ -1,8 +1,8 @@
-"""Runs on GitHub's machines. For every requests/<city>.json: download the smallest Geofabrik region holding the city's box,
+"""Runs on GitHub's machines. For every requests/<city>.json: download the Geofabrik region holding the city's box, or the few counties or states that cover it,
 cut the box out, and push the result to the branch extract/<city> (one commit, replaced each time, so the repo stays small).
 Each branch holds extract.json.gz and status.json. status.json repeats the request's "nonce", so the asker knows the answer is for this request.
 A finished extract younger than a week is reused unless the request says "force": true or the box changed."""
-import glob, gzip, json, os, re, shutil, subprocess, sys, tempfile, time, traceback
+import glob, gzip, json, os, re, shutil, signal, subprocess, sys, tempfile, time, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import osmextract
 UA = 'city-maps/1.0 (https://github.com/danielhliens/city-maps)'; WEEK = 7 * 86400
@@ -38,18 +38,25 @@ def smaller(pbf, bbox):
     s, w, n, e = bbox; m = osmextract.WIDE + .02; import math; k = m / max(.2, math.cos(math.radians((s + n) / 2)))
     subprocess.run(['osmium', 'extract', '--overwrite', '-s', 'smart', '-S', 'types=any', '-b', f'{w - k},{s - m},{e + k},{n + m}', pbf, '-o', 'small.osm.pbf'], check=True); return 'small.osm.pbf'
 
+def late(*_): raise TimeoutError('the job took too long')
+signal.signal(signal.SIGALRM, late); signal.alarm(100 * 60)      # stop before GitHub does, so the asker always gets an answer
+for f in glob.glob('cache/*'):      # kept between jobs; old ones go
+    if time.time() - os.path.getmtime(f) > WEEK: os.remove(f)
+
 bad = 0
 for path in sorted(glob.glob('requests/*.json')):
     cid = None; t = time.time()
     try:
         cid, bbox, q = request(path); old = previous(cid); nonce = q.get('nonce', '')
-        if old and old.get('nonce') == nonce: print(cid, 'already answered'); continue
+        if old and old.get('nonce') == nonce and not old.get('working'): print(cid, 'already answered'); continue
         if old and old.get('ok') and not q.get('force') and old.get('bbox') == bbox and old.get('keys') == osmextract.SPEC and time.time() - old['made'] < WEEK:
             push(cid, dict(old, nonce=nonce, reused=True), keep=True); print(cid, 'reused the extract made this week'); continue
-        pbf = osmextract.get_pbf(bbox, 'cache', UA); t1 = time.time(); osmextract.cut(smaller(pbf, bbox), bbox, 'cut.json', meta={'region': os.path.basename(pbf)}); t2 = time.time()
+        note = lambda text: push(cid, {'ok': False, 'id': cid, 'nonce': nonce, 'working': text, 'made': int(time.time())})
+        pbfs = osmextract.get_pbfs(bbox, 'cache', UA, note); t1 = time.time(); note('cutting out the city'); names = ' + '.join(os.path.basename(p).replace('-latest.osm.pbf', '') for p in pbfs)
+        osmextract.join([osmextract.cut(smaller(p, bbox), bbox, f'cut{i}.json', meta={'region': os.path.basename(p)}) for i, p in enumerate(pbfs)], 'cut.json'); t2 = time.time()
         with open('cut.json', 'rb') as i, gzip.open('cut.json.gz', 'wb', 6) as o: shutil.copyfileobj(i, o)
-        st = {'ok': True, 'id': cid, 'nonce': nonce, 'bbox': bbox, 'keys': osmextract.SPEC, 'made': int(time.time()), 'data_date': osmextract.data_date(pbf), 'region': os.path.basename(pbf),
-              'region_mb': round(os.path.getsize(pbf) / 1e6, 1), 'extract_mb': round(os.path.getsize('cut.json.gz') / 1e6, 1), 'seconds': {'download': round(t1 - t, 1), 'cut': round(t2 - t1, 1)}}
+        st = {'ok': True, 'id': cid, 'nonce': nonce, 'bbox': bbox, 'keys': osmextract.SPEC, 'made': int(time.time()), 'data_date': min(osmextract.data_date(p) for p in pbfs), 'region': names,
+              'region_mb': round(sum(map(os.path.getsize, pbfs)) / 1e6, 1), 'extract_mb': round(os.path.getsize('cut.json.gz') / 1e6, 1), 'seconds': {'download': round(t1 - t, 1), 'cut': round(t2 - t1, 1)}}
         push(cid, st, 'cut.json.gz'); print(json.dumps(st))
     except Exception as e:
         bad += 1; traceback.print_exc()
