@@ -1,0 +1,35 @@
+{
+ "ok": true,
+ "id": "basingstoke",
+ "nonce": "1798160344",
+ "bbox": [
+  51.2187,
+  -1.165,
+  51.3027,
+  -1.0409
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "building",
+  "railway",
+  "landuse",
+  "aeroway",
+  "wide=0.09"
+ ],
+ "made": 1798160595,
+ "data_date": "2026-12-24T21:21:14Z",
+ "region": "hampshire",
+ "region_mb": 63.0,
+ "extract_mb": 7.1,
+ "seconds": {
+  "download": 192.9,
+  "cut": 15.2
+ }
+}
