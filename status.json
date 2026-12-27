@@ -1,0 +1,35 @@
+{
+ "ok": true,
+ "id": "rotterdam",
+ "nonce": "1798332571",
+ "bbox": [
+  51.8587,
+  4.3763,
+  51.9973,
+  4.6048
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "building",
+  "railway",
+  "landuse",
+  "aeroway",
+  "wide=0.09"
+ ],
+ "made": 1798332888,
+ "data_date": "2026-12-25T21:21:35Z",
+ "region": "zuid-holland",
+ "region_mb": 213.8,
+ "extract_mb": 89.4,
+ "seconds": {
+  "download": 127.2,
+  "cut": 118.9
+ }
+}
