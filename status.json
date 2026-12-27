@@ -1,0 +1,34 @@
+{
+ "ok": true,
+ "id": "london-plan",
+ "nonce": "plan-2",
+ "bbox": [
+  51.28,
+  -0.515,
+  51.695,
+  0.34
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "railway",
+  "landuse",
+  "aeroway",
+  "wide=0.09"
+ ],
+ "made": 1798406555,
+ "data_date": "2026-12-26T21:21:21Z",
+ "region": "berkshire + greater-london + hertfordshire + surrey + buckinghamshire + essex + kent",
+ "region_mb": 366.3,
+ "extract_mb": 156.2,
+ "seconds": {
+  "download": 68.0,
+  "cut": 191.4
+ }
+}
