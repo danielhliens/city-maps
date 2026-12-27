@@ -1,0 +1,15 @@
+{
+ "id": "london-plan",
+ "name": "London (planning only)",
+ "country": "GB",
+ "bbox": [
+  51.28,
+  -0.515,
+  51.695,
+  0.34
+ ],
+ "skip": [
+  "building"
+ ],
+ "nonce": "plan-1"
+}

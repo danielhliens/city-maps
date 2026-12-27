@@ -48,11 +48,14 @@ signal.signal(signal.SIGALRM, late); signal.alarm(100 * 60)      # stop before G
 for f in glob.glob('cache/*'):      # kept between jobs; old ones go
     if time.time() - os.path.getmtime(f) > WEEK: os.remove(f)
 
-bad = 0
+bad = 0; ALL = osmextract.KEYS, osmextract.SPEC
 for path in sorted(glob.glob('requests/*.json')):
     cid = None; t = time.time()
+    osmextract.KEYS, osmextract.SPEC = ALL      # a request may leave kinds out: "skip": ["building"] makes a light cut, enough to plan a huge city (areas, names, shops, roads, water, parks)
     try:
-        cid, bbox, q = request(path); old = previous(cid); nonce = q.get('nonce', '')
+        cid, bbox, q = request(path)
+        if q.get('skip'): osmextract.KEYS = tuple(k for k in ALL[0] if k not in q['skip']); osmextract.SPEC = [k for k in ALL[1] if k not in q['skip']]
+        old = previous(cid); nonce = q.get('nonce', '')
         if old and old.get('nonce') == nonce and not old.get('working'): print(cid, 'already answered'); continue
         if old and old.get('ok') and not q.get('force') and old.get('bbox') == bbox and old.get('keys') == osmextract.SPEC and time.time() - old['made'] < WEEK:
             push(cid, dict(old, nonce=nonce, reused=True), keep=True); print(cid, 'reused the extract made this week'); continue
