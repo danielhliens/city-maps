@@ -156,6 +156,23 @@ def cut(pbf, bbox, out, pad=.02, meta=None):
     print(f'  cut: {len(nodes)} points, {len(ways)} lines and shapes, {len(keep)} relations, {os.path.getsize(out) / 1e6:.1f} MB')
     return out
 
+def carve(big, bbox, out, pad=.02):
+    """one part of a big city out of the big city's own cut (a borough out of New York), read piece by piece so memory stays small. Every part of a city then shares one download and one date"""
+    import gzip, ijson, math
+    s, w, n, e = bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad; lp = WIDE / max(.2, math.cos(math.radians((s + n) / 2))); S, Wt, N, E = bbox[0] - WIDE, bbox[1] - lp, bbox[2] + WIDE, bbox[3] + lp; wide = set(WIDE_KEYS)
+    read = lambda k: ijson.items((gzip.open if big.endswith('.gz') else open)(big, 'rb'), k, use_float=True)
+    head = {k: next(read(k)) for k in ('meta', 'spec')}; B = list(read('bbox.item')); BW = list(read('wide_bbox.item'))
+    if s < B[0] - 1e-6 or w < B[1] - 1e-6 or n > B[2] + 1e-6 or e > B[3] + 1e-6: raise OSError(f'{bbox} is not inside the big cut {B}')
+    S, Wt, N, E = max(S, BW[0]), max(Wt, BW[1]), min(N, BW[2]), min(E, BW[3])
+    def meets(cs, a, b, c, d): xs = [q[0] for q in cs]; ys = [q[1] for q in cs]; return not (max(xs) < b or min(xs) > d or max(ys) < a or min(ys) > c)
+    nodes = [q for q in read('node.item') if s <= q[2] <= n and w <= q[1] <= e]; ways = []; rels = []
+    for q in read('way.item'):
+        if q[2] and (meets(q[2], s, w, n, e) or any(k in wide for k in q[3]) and meets(q[2], S, Wt, N, E)): ways.append(q)
+    for q in read('relation.item'):
+        if any(m[3] and (meets(m[3], s, w, n, e) or m[0] == 'w' and any(k in wide for k in q[1]) and meets(m[3], S, Wt, N, E)) for m in q[2]): rels.append(q)
+    json.dump({'meta': head['meta'], 'spec': head['spec'], 'bbox': [s, w, n, e], 'wide_bbox': [S, Wt, N, E], 'node': nodes, 'way': ways, 'relation': rels}, open(out + '.part', 'w', encoding='utf-8')); os.replace(out + '.part', out)
+    print(f'  carved: {len(nodes)} points, {len(ways)} lines and shapes, {len(rels)} relations, {os.path.getsize(out) / 1e6:.0f} MB', flush=True); return out
+
 STMT = re.compile(r'(node|way|relation|nwr)((?:\["[^"]+"(?:[=~]"[^"]*")?\])*)\(([^)]*)\);')
 COND = re.compile(r'\["([^"]+)"(?:([=~])"([^"]*)")?\]')
 P = lambda c: {'lat': c[1], 'lon': c[0]}
