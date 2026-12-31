@@ -1,0 +1,12 @@
+{
+ "id": "central-london",
+ "name": "Central London",
+ "country": "GB",
+ "bbox": [
+  51.408,
+  -0.2318,
+  51.5785,
+  -0.0264
+ ],
+ "nonce": "1798759232"
+}

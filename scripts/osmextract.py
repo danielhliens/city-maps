@@ -196,6 +196,7 @@ class Extract:
             if big:
                 only = lambda t: 'building' in t and not any(k in t for k in KEYS if k != 'building')
                 json.dump(dict(self.d, way=[w for w in self.d['way'] if not only(w[3])]), open(self.light + '.part', 'w', encoding='utf-8')); os.replace(self.light + '.part', self.light)
+                self.d = None; self.full = False; self.d = json.load(open(self.light, encoding='utf-8'))      # and this step goes on with it too: the whole of Queens takes 6 GB
         self.meta = self.d.get('meta', {})
     def _all(self):
         import gzip
