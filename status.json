@@ -1,0 +1,35 @@
+{
+ "ok": true,
+ "id": "central-london",
+ "nonce": "1798759232",
+ "bbox": [
+  51.408,
+  -0.2318,
+  51.5785,
+  -0.0264
+ ],
+ "keys": [
+  "highway",
+  "waterway",
+  "natural",
+  "leisure",
+  "shop",
+  "amenity",
+  "boundary",
+  "place",
+  "building",
+  "railway",
+  "landuse",
+  "aeroway",
+  "wide=0.09"
+ ],
+ "made": 1798759344,
+ "data_date": "2026-12-26T21:21:21Z",
+ "region": "greater-london",
+ "region_mb": 131.3,
+ "extract_mb": 89.9,
+ "seconds": {
+  "download": 6.2,
+  "cut": 58.5
+ }
+}
